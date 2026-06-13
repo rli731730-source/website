@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的超顺畅实时微博</title>
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background-color: #f0f2f5; margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 580px; }
+        .card { background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        h2 { margin-top: 0; color: #1c1e21; font-size: 18px; }
+        input, textarea { width: 95%; padding: 10px; margin-bottom: 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 14px; }
+        textarea { resize: none; height: 60px; }
+        button { background-color: #1877f2; color: white; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 14px; }
+        button:hover { background-color: #166fe5; }
+        .tweet { background: #fff; padding: 15px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+        .tweet-header { display: flex; align-items: center; margin-bottom: 8px; }
+        .avatar { width: 36px; height: 36px; border-radius: 50%; background: #1877f2; color: white; margin-right: 10px; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        .username { font-weight: bold; color: #050505; }
+        .tweet-content { font-size: 15px; color: #050505; line-height: 1.4; padding-left: 46px; }
+        .tweet-time { font-size: 12px; color: #65676b; margin-top: 8px; padding-left: 46px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="card" id="authBox">
+            <h2>🔑 第一步：给自己起个微博昵称</h2>
+            <input type="text" id="usernameInput" placeholder="输入你的微博大名（例如：实时微博王）">
+            <button id="loginBtn">确定进入微博</button>
+        </div>
+
+        <div class="card" id="postBox" style="display: none;">
+            <h2 id="welcomeText">📢 准备说话...</h2>
+            <textarea id="tweetContent" placeholder="顺畅连通，发一条试试，刷新永不丢失..."></textarea>
+            <button id="sendBtn">发布微博</button>
+        </div>
+
+        <div id="tweetsList">
+            <p style="text-align: center; color: #888;">正在连接全新实时微博大厅...</p>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getDatabase, ref, push, set, onValue } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        // 你的专属配置（完全为您对齐，含数据库专属链接）
+        const firebaseConfig = {
+            apiKey: "AIzaSyAw1dejoHuWS8WAs3UiS6lK-k5HKv5rrNk",
+            authDomain: "website-59c9b.firebaseapp.com",
+            databaseURL: "https://website-59c9b-default-rtdb.firebaseio.com",
+            projectId: "website-59c9b",
+            storageBucket: "website-59c9b.firebasestorage.app",
+            messagingSenderId: "974898441915",
+            appId: "1:974898441915:web:469203b88d97dfeea8c39e",
+            measurementId: "G-D8MCTHGZNY"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app); // 切换为实时数据库服务
+
+        const authBox = document.getElementById('authBox');
+        const postBox = document.getElementById('postBox');
+        const welcomeText = document.getElementById('welcomeText');
+        const usernameInput = document.getElementById('usernameInput');
+        const tweetContent = document.getElementById('tweetContent');
+        const tweetsList = document.getElementById('tweetsList');
+
+        let myName = "";
+
+        document.getElementById('loginBtn').addEventListener('click', () => {
+            myName = usernameInput.value.trim();
+            if (myName === "") { alert("请输入名字！"); return; }
+            authBox.style.display = 'none';
+            postBox.style.display = 'block';
+            welcomeText.innerText = `📢 欢迎你，${myName}！发一条实时微博试试：`;
+        });
+
+        // 点击按钮发送到实时数据库
+        document.getElementById('sendBtn').addEventListener('click', async () => {
+            const text = tweetContent.value.trim();
+            if (text === "") return;
+
+            try {
+                const postsRef = ref(db, 'posts');
+                const newPostRef = push(postsRef); // 自动生成新编号
+                await set(newPostRef, {
+                    username: myName,
+                    content: text,
+                    time: new Date().toLocaleString()
+                });
+                tweetContent.value = "";
+            } catch (error) {
+                console.error(error);
+                alert("发送失败，请按 F12 检查！");
+            }
+        });
+
+        // 实时监听
+        const postsRef = ref(db, 'posts');
+        onValue(postsRef, (snapshot) => {
+            tweetsList.innerHTML = "";
+            const data = snapshot.val();
+            
+            if (!data) {
+                tweetsList.innerHTML = '<p style="text-align: center; color: #888;">大厅静悄悄的，快来占领首发！</p>';
+                return;
+            }
+
+            // 将实时数据库里的对象转成数组并倒序排列（最新的在最上面）
+            const postsArray = Object.values(data).reverse();
+
+            postsArray.forEach((tweet) => {
+                const tweetDiv = document.createElement('div');
+                tweetDiv.className = 'tweet';
+                tweetDiv.innerHTML = `
+                    <div class="tweet-header">
+                        <div class="avatar">${tweet.username ? tweet.username.charAt(0) : "匿"}</div>
+                        <div class="username">${tweet.username || "神秘人"}</div>
+                    </div>
+                    <div class="tweet-content">${tweet.content}</div>
+                    <div class="tweet-time">🕒 发布于：${tweet.time}</div>
+                `;
+                tweetsList.appendChild(tweetDiv);
+            });
+        });
+    </script>
+</body>
+</html>
